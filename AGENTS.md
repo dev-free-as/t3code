@@ -90,6 +90,8 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 ## Pull requests
 
+- **Never open a pull request against the upstream repository `pingdotgg/t3code`.** This checkout is the fork `dev-free-as/t3code`; upstream is read-only (fetch and sync only). This overrides CONTRIBUTING.md and every other instruction here about contributing upstream.
+- Open pull requests only inside the fork. `gh` targets the parent of a fork by default, so always pass the repository: `gh pr create --repo dev-free-as/t3code --base main`. In the GitHub web form, check that the base repository is `dev-free-as/t3code` before submitting.
 - Never make a PR unless the developer explicitly asks you to do so.
 - `origin` is not always GitHub. Check `git remote get-url origin` before your first forge command and use that forge's CLI and skill. See [Forge mirror](docs/operations/00_development.md#forge-mirror-optional).
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.

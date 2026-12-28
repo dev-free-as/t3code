@@ -1,3 +1,6 @@
+import { workspaceProfileChoice } from "@t3tools/client-runtime/state/server";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { serverEnvironment } from "../../state/server";
 import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -1021,6 +1024,14 @@ export function NewTaskDraftScreen(props: {
         showChevron={false}
       />
 
+      {flow.draftKey ? (
+        <DraftProfileControl
+          draftKey={flow.draftKey}
+          environmentId={selectedProject.environmentId}
+          projectId={selectedProject.id}
+          disabled={isComposerInteractionLocked}
+        />
+      ) : null}
       {offersRepositoryChoice ? (
         <View className="min-w-0 shrink">
           <ComposerInlineControl
@@ -1221,5 +1232,36 @@ export function NewTaskDraftScreen(props: {
         onDismissUserInput={async () => {}}
       />
     </>
+  );
+}
+
+function DraftProfileControl(props: {
+  environmentId: EnvironmentId;
+  projectId: string;
+  draftKey: string;
+  disabled: boolean;
+}) {
+  const result = useAtomValue(
+    serverEnvironment.listProfiles({ environmentId: props.environmentId, input: {} }),
+  );
+  const selected = useComposerDraft(props.draftKey).workspaceProfileId;
+  const choice = workspaceProfileChoice(
+    AsyncResult.getOrElse(result, () => []),
+    props.projectId,
+    selected,
+  );
+  if (!choice) return null;
+  const label = choice.current.name;
+  return (
+    <ComposerInlineControl
+      icon="person.crop.circle"
+      accessibilityLabel={label}
+      label={label}
+      disabled={props.disabled}
+      showChevron={false}
+      onPress={() =>
+        updateComposerDraftSettings(props.draftKey, { workspaceProfileId: choice.nextId })
+      }
+    />
   );
 }

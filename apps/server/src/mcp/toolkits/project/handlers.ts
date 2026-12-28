@@ -580,6 +580,7 @@ const launchesThread = McpToolAccess.startsThreads(
       }
       const launchedFrom = McpInvocationContext.callerThread(scope);
       const result = yield* ThreadMessageIntake.launchThread({
+        ...(input.profileId ? { workspaceProfileId: input.profileId } : {}),
         commandId,
         threadId,
         projectId,

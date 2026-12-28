@@ -82,6 +82,7 @@ const QueuedNewChat = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   /** A pull request whose worktree the thread runs in, checked out at its head first. */
   pullRequestReference: Schema.optional(Schema.String),
+  workspaceProfileId: Schema.optional(Schema.String),
   /** The group the thread starts in, under the group's name when it is sent. */
   group: Schema.optional(ThreadGroup),
   /** Context chips the first message carries, such as the pull request it is about. */
@@ -398,6 +399,7 @@ async function deliver(chat: QueuedNewChat) {
               branch: workspace.branch,
               worktreePath: workspace.worktreePath,
               createdAt: chat.createdAt,
+              ...(chat.workspaceProfileId ? { workspaceProfileId: chat.workspaceProfileId } : {}),
               ...(chat.group &&
               appAtomRegistry.get(serverEnvironment.threadGroupsEnabledAtom(chat.environmentId))
                 ? {

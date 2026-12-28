@@ -1693,6 +1693,11 @@ export function useComposerSend(input: ComposerSendInput) {
                       branch: activeThreadBranch,
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
+                      ...(draftThread?.environmentId === environmentId &&
+                      draftThread.projectId === activeProject.id &&
+                      draftThread.workspaceProfileId
+                        ? { workspaceProfileId: draftThread.workspaceProfileId }
+                        : {}),
                       ...(sendGroup ? { group: sendGroup } : {}),
                     },
                   }

@@ -59,7 +59,7 @@ export const projectsForMcpRequest = Effect.fn("McpProfilePolicy.projects")(func
   const rows = yield* sql<{ project_id: string }>`
     SELECT project_id FROM profile_projects
     WHERE profile_id = CASE WHEN ${threadId ?? null} IS NULL THEN 'default'
-      ELSE (SELECT profile_id FROM workspace_profile_threads WHERE thread_id = ${threadId ?? null}) END
+      ELSE (SELECT b.profile_id FROM workspace_profile_threads t JOIN profile_projects b USING(project_id) WHERE t.thread_id = ${threadId ?? null}) END
   `.pipe(Effect.orElseSucceed(() => []));
   return new Set(rows.map(({ project_id }) => ProjectId.make(project_id)));
 });
@@ -94,7 +94,7 @@ export const makeMcpProfileLookup = Effect.gen(function* () {
           THEN coalesce(json_extract(t.payload_json, '$.lineage.parentThreadId'), '') END AS parent_id,
         json_extract(t.payload_json, '$.toolOverrides') AS overrides
       FROM lineage l JOIN orchestration_v2_projection_threads t ON t.thread_id = l.id
-      JOIN profile_projects p ON p.project_id = t.project_id
+      JOIN workspace_profile_threads p ON p.thread_id = t.thread_id
       WHERE t.deleted_at IS NULL ORDER BY l.depth
     `.pipe(Effect.option);
     if (Option.isNone(read)) return null;
@@ -109,13 +109,18 @@ export const makeMcpProfileLookup = Effect.gen(function* () {
     const servers = new Set(Object.keys(project.mcpServers));
     const skills = new Set<string>();
     for (const ancestor of rows.slice(1)) {
-      if (ancestor.project_id !== thread.project_id || ancestor.profile_id !== thread.profile_id)
-        return null;
+      if (ancestor.project_id !== thread.project_id) return null;
       const overrides =
         ancestor.overrides === null ? Option.some(undefined) : decodeOverrides(ancestor.overrides);
       if (Option.isNone(overrides)) return null;
       const effective = applyThreadToolOverrides(project, overrides.value);
-      for (const name of servers) if (!effective.mcpServers[name]?.enabled) servers.delete(name);
+      for (const name of servers)
+        if (
+          !effective.mcpServers[name]?.enabled ||
+          !profileAllowsServer(settings, name, ancestor.profile_id)
+        )
+          servers.delete(name);
+      for (const name of profileDisabledSkills(settings, ancestor.profile_id)) skills.add(name);
       for (const name of effective.disabledSkills) skills.add(name);
     }
     return { profileId: thread.profile_id, servers, disabledSkills: [...skills] };

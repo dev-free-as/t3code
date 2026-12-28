@@ -185,6 +185,7 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
 
 interface StartThreadBootstrap {
   readonly createThread?: {
+    readonly workspaceProfileId?: string;
     readonly projectId: ProjectId;
     readonly title: string;
     readonly modelSelection: ModelSelection;
@@ -961,6 +962,9 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
+      ...(bootstrap?.workspaceProfileId === undefined
+        ? {}
+        : { workspaceProfileId: bootstrap.workspaceProfileId }),
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       initialMessage: {
         messageId: input.message.messageId,

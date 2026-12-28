@@ -2115,6 +2115,12 @@ export const layer: Layer.Layer<
               .switchContext(projection.thread.id, followUp.ordinal, run.providerInstanceId)
               .pipe(Effect.orElseSucceed(() => ""))
           : "";
+      const personalTurn =
+        providerMessage.createdBy === "user" &&
+        (providerMessage.creationSource === "web" || providerMessage.creationSource === "mobile") &&
+        providerMessage.scheduledTaskId === undefined &&
+        providerMessage.senderThreadId === undefined &&
+        projection.thread.lineage.relationshipToParent !== "subagent";
       const memoryContext =
         attempt.reason === "initial" &&
         !manualResume &&
@@ -2122,17 +2128,14 @@ export const layer: Layer.Layer<
         !isProviderCommand(providerMessage) &&
         run.outputSchema === undefined &&
         run.restartContinuationOfRunId === undefined &&
-        providerMessage.createdBy === "user" &&
-        (providerMessage.creationSource === "web" || providerMessage.creationSource === "mobile") &&
-        providerMessage.scheduledTaskId === undefined &&
-        providerMessage.senderThreadId === undefined &&
-        projection.thread.lineage.relationshipToParent !== "subagent"
+        (personalTurn || opensThread)
           ? yield* profileMemory
               .prepare({
                 threadId: projection.thread.id,
                 messageId: providerMessage.id,
                 text: providerMessage.text,
                 opensThread: opensThread || switchContext !== "",
+                ...(!personalTurn ? { instructionsOnly: true } : {}),
               })
               .pipe(Effect.orElseSucceed(() => ""))
           : "";

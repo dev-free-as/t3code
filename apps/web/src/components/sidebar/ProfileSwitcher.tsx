@@ -1,3 +1,5 @@
+import { workspaceProfileChoice } from "@t3tools/client-runtime/state/server";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
@@ -71,5 +73,53 @@ export function ProfileSwitcher({ environmentId }: { environmentId: EnvironmentI
         </SelectPopup>
       </Select>
     </div>
+  );
+}
+
+export function DraftProfilePicker({
+  environmentId,
+  projectId,
+  draftId,
+}: {
+  environmentId: EnvironmentId;
+  projectId: string;
+  draftId: DraftId;
+}) {
+  const gt = useGT();
+  const { available, query } = useProfiles(environmentId);
+  const selected = useComposerDraftStore(
+    (store) => store.getDraftSession(draftId)?.workspaceProfileId,
+  );
+  const setContext = useComposerDraftStore((store) => store.setDraftThreadContext);
+  const choice = workspaceProfileChoice(available, projectId, selected);
+  if (!choice || query.error) return null;
+  const { current, inherited } = choice;
+  return (
+    <Select<string>
+      value={current.id}
+      onValueChange={(id) => {
+        if (id)
+          setContext(draftId, {
+            workspaceProfileId: id === inherited?.id ? null : id,
+            environmentSelection: "manual",
+          });
+      }}
+    >
+      <SelectTrigger size="sm" className="max-w-36 min-w-0 shrink" aria-label={gt`Active profile`}>
+        <SelectValue>
+          <span className="truncate">
+            {current.icon} {current.name}
+          </span>
+        </SelectValue>
+      </SelectTrigger>
+      <SelectPopup>
+        {available.map((p) => (
+          <SelectItem key={p.id} value={p.id}>
+            {p.icon} {p.name}
+            {p === inherited ? " · " + gt`Default` : ""}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
   );
 }

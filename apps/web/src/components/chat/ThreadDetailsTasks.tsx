@@ -26,7 +26,7 @@ export function ThreadDetailsTasks({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const done = plan.steps.filter((step) => step.status === "completed").length;
   const current =
     plan.steps.find((step) => step.status === "running") ??
@@ -127,7 +127,7 @@ export function ThreadDetailsTasks({
                     : "text-muted-foreground",
               )}
             >
-              <span className="sr-only">{m(STATUS_LABEL[step.status])}: </span>
+              <span className="mr-1 text-2xs font-medium">{m(STATUS_LABEL[step.status])} </span>
               {step.text}
             </span>
             {step.durationMs !== undefined ? (

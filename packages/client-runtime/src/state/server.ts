@@ -2424,3 +2424,18 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
   };
 }
+
+export function workspaceProfileChoice(
+  profiles: readonly import("@t3tools/contracts/profiles").WorkspaceProfile[],
+  projectId: string,
+  selected: string | null | undefined,
+) {
+  const available = profiles.filter((p) => !p.archived);
+  const inherited =
+    available.find((p) => p.projectIds.includes(projectId)) ??
+    available.find((p) => p.id === "default");
+  const current = available.find((p) => p.id === selected) ?? inherited;
+  if (!current || available.length < 2) return null;
+  const next = available[(available.indexOf(current) + 1) % available.length];
+  return { available, current, inherited, nextId: next === inherited ? null : (next?.id ?? null) };
+}

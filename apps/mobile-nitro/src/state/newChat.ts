@@ -87,6 +87,7 @@ export type NewChatDraft = {
   readonly repositories: ReadonlyArray<string> | null;
   /** A pull request the thread starts from, in its own worktree at the PR's head. */
   readonly pullRequestReference?: string;
+  readonly workspaceProfileId?: string | null;
   /** The group the thread joins; it stays when the draft moves to another project. */
   readonly group?: ThreadGroup;
 };
@@ -345,13 +346,14 @@ export function beginNewChatInGroup(projectRef: ScopedProjectRef, group: ThreadG
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
+  const { pullRequestReference, workspaceProfileId, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
     (patch.projectId === undefined || patch.projectId === current.projectId);
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
+    ...(sameProject && workspaceProfileId ? { workspaceProfileId } : {}),
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
     ...patch,
   });
@@ -504,6 +506,7 @@ export async function startNewChat(input: {
     ...(workspaceMode === "worktree" && draft.pullRequestReference
       ? { pullRequestReference: draft.pullRequestReference }
       : {}),
+    ...(draft.workspaceProfileId ? { workspaceProfileId: draft.workspaceProfileId } : {}),
     ...(draft.group ? { group: draft.group } : {}),
     attachments: input.attachments,
     title,

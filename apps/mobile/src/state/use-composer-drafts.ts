@@ -544,6 +544,7 @@ export interface ComposerDraft {
   readonly freshContext?: boolean;
   readonly workspaceSelection?: ComposerDraftWorkspaceSelection;
   readonly project?: ComposerDraftProject;
+  readonly workspaceProfileId?: string | null;
   /** A new task started from a group heading: its thread joins this group. */
   readonly group?: ThreadGroup;
 }
@@ -588,6 +589,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "freshContext"
   | "workspaceSelection"
   | "project"
+  | "workspaceProfileId"
   | "group"
 >;
 
@@ -624,6 +626,7 @@ const ComposerDraftSchema = Schema.Struct({
   freshContext: Schema.optional(Schema.Boolean),
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
+  workspaceProfileId: Schema.optional(Schema.NullOr(Schema.String)),
   group: Schema.optional(ThreadGroupSchema),
 });
 
@@ -2038,6 +2041,7 @@ export function clearComposerDraftContentState(
     modelSelection,
     workspaceSelection,
     project: _project,
+    workspaceProfileId: _workspaceProfileId,
     group: _group,
     ...retained
   } = existing;

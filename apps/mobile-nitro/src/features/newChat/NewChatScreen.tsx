@@ -1,3 +1,7 @@
+import { workspaceProfileChoice } from "@t3tools/client-runtime/state/server";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { serverEnvironment } from "../../state/server.ts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -487,6 +491,13 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
             }
           : {})}
       />
+      {environmentId && projectId ? (
+        <DraftProfileControl
+          environmentId={environmentId}
+          projectId={projectId}
+          selected={draft.workspaceProfileId}
+        />
+      ) : null}
       {worktree && (context.repositoryChoices?.length ?? 0) > 0 ? (
         <InlineControl
           icon="folder.badge.plus"
@@ -678,4 +689,29 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
 export function NewChatScreen() {
   const draft = useAtomValue(newChatDraftAtom);
   return draft === null ? null : <NewChatContent key={draft.threadId} draft={draft} />;
+}
+
+function DraftProfileControl(props: {
+  environmentId: EnvironmentId;
+  projectId: string;
+  selected: string | null | undefined;
+}) {
+  const result = useAtomValue(
+    serverEnvironment.listProfiles({ environmentId: props.environmentId, input: {} }),
+  );
+  const selected = props.selected;
+  const choice = workspaceProfileChoice(
+    AsyncResult.getOrElse(result, () => []),
+    props.projectId,
+    selected,
+  );
+  if (!choice) return null;
+  const label = choice.current.name;
+  return (
+    <InlineControl
+      icon="person.crop.circle"
+      label={label}
+      onPress={() => updateNewChat({ workspaceProfileId: choice.nextId })}
+    />
+  );
 }

@@ -35,6 +35,7 @@ export interface ProjectThreadStartTurnSpec {
   readonly startFromOrigin: boolean;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
+  readonly workspaceProfileId?: string | null;
   /** The group the new thread starts in. */
   readonly group?: ThreadGroup;
 }
@@ -65,6 +66,7 @@ export function buildProjectThreadStartTurnInput(
     interactionMode: spec.interactionMode,
     bootstrap: {
       createThread: {
+        ...(spec.workspaceProfileId ? { workspaceProfileId: spec.workspaceProfileId } : {}),
         projectId: spec.projectId,
         title,
         modelSelection: spec.modelSelection,

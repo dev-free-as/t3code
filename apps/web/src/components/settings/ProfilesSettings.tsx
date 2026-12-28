@@ -11,7 +11,7 @@ import { ArrowDownIcon, ArrowUpIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import { randomUUID } from "../../lib/utils";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { useProjects, useQuietThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -26,29 +26,48 @@ import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useSearchableSetting } from "./settingsSearch";
 
+import { useEnvironments } from "../../state/environments";
+import { isConnectedWithConfig } from "./scopedSettings";
+
 export function ProfilesSettings() {
   const context = useOptionalSettingsScope();
+  const { environments } = useEnvironments();
+  const [selected, setSelected] = useState<EnvironmentId | null>(null);
   const section = useSearchableSetting()("workspace-profiles");
   const gt = useGT();
   if (!context || context.scope.kind === "project" || context.scope.kind === "checkout")
     return null;
-  const targets = context.connectedEnvironments.filter(
-    (entry) => !context.environment || entry.environmentId === context.environment.environmentId,
-  );
-  if (!targets.length) return null;
+  const targets = environments.filter(isConnectedWithConfig);
+  const target =
+    targets.find((t) => t.environmentId === selected) ?? context.environment ?? targets[0];
+  if (!target) return null;
   return (
     <SettingsSection
       id={section.id}
       title={section.title}
       description={gt`Profile preferences are stored on the server. Provider and terminal permissions are managed separately.`}
     >
-      {targets.map((entry) => (
-        <EnvironmentProfiles
-          key={entry.environmentId}
-          environmentId={entry.environmentId}
-          label={settingsScopeEnvironmentLabel(entry, context.environments)}
-        />
-      ))}
+      {targets.length > 1 && (
+        <div className="px-4 pt-3">
+          <Select<EnvironmentId> value={target.environmentId} onValueChange={setSelected}>
+            <SelectTrigger size="sm" aria-label={gt`Environment`}>
+              <SelectValue>{settingsScopeEnvironmentLabel(target, environments)}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {targets.map((entry) => (
+                <SelectItem key={entry.environmentId} value={entry.environmentId}>
+                  {settingsScopeEnvironmentLabel(entry, environments)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+      )}
+      <EnvironmentProfiles
+        key={target.environmentId}
+        environmentId={target.environmentId}
+        label={settingsScopeEnvironmentLabel(target, environments)}
+      />
     </SettingsSection>
   );
 }
@@ -205,7 +224,7 @@ function EnvironmentProfiles({
                           <Button
                             variant="ghost-destructive"
                             size="compact"
-                            disabled={profile.projectIds.length > 0}
+                            disabled={profile.projectIds.length > 0 || !!profile.memoryThreadId}
                             onClick={() => setDeleting(id)}
                           >{gt`Delete`}</Button>
                         </>
@@ -273,18 +292,12 @@ function ProfileProjects({
     (project) =>
       project.environmentId === environmentId && !project.isScratch && project.archivedAt == null,
   );
-  const populated = new Set(
-    useQuietThreadShells()
-      .filter((thread) => thread.environmentId === environmentId)
-      .map((thread) => thread.projectId),
-  );
   const owner = new Map(
     profiles.flatMap((item) => item.projectIds.map((id) => [id, item] as const)),
   );
   const [selection, setSelection] = useState<string | null>(null);
   const candidates = projects.filter(
-    (project) =>
-      !populated.has(project.id) && (owner.get(project.id)?.id ?? "default") !== profile.id,
+    (project) => (owner.get(project.id)?.id ?? "default") !== profile.id,
   );
   const selected = candidates.find((project) => project.id === selection);
   return (
@@ -306,7 +319,6 @@ function ProfileProjects({
         ))}
       {!profile.archived && (
         <>
-          <p className="text-xs text-muted-foreground">{gt`Only projects without chats can move.`}</p>
           {candidates.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <Select<string> value={selected?.id ?? null} onValueChange={setSelection}>
@@ -407,11 +419,9 @@ function MemoryPanel({
   environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const thread = useQuietThreadShells().find(
-    (t) => t.environmentId === environmentId && profile.projectIds.includes(t.projectId),
-  );
-  return thread ? (
-    <MemoryEditor key={thread.id} threadId={thread.id} environmentId={environmentId} />
+  const threadId = profile.memoryThreadId;
+  return threadId ? (
+    <MemoryEditor key={threadId} threadId={threadId} environmentId={environmentId} />
   ) : (
     <p>{gt`Open a conversation in this profile to manage memory.`}</p>
   );

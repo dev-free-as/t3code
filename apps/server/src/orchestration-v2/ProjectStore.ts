@@ -87,7 +87,7 @@ export class ProjectStoreV2 extends Context.Service<
     /** Call inside the commit transaction. */
     readonly apply: (event: ApplicationProjectEvent) => Effect.Effect<void, ProjectStoreV2Error>;
     readonly compactAt?: (
-      projectId: ProjectId,
+      threadId: string,
     ) => Effect.Effect<number | undefined, ProjectStoreV2Error>;
     readonly switchContext?: (
       threadId: string,
@@ -354,7 +354,7 @@ export const make = Effect.gen(function* () {
         ) AS context
         FROM previous r CROSS JOIN orchestration_v2_projection_threads t
         JOIN projection_projects j ON j.project_id=t.project_id
-        JOIN profile_projects b ON b.project_id=j.project_id
+        JOIN workspace_profile_threads b ON b.thread_id=t.thread_id
         JOIN workspace_profiles p ON p.id=b.profile_id
         WHERE t.thread_id=${threadId} AND t.deleted_at IS NULL AND j.deleted_at IS NULL
         AND p.archived=0 AND r.provider_instance_id<>${provider}
@@ -364,11 +364,11 @@ export const make = Effect.gen(function* () {
             row.context
         : "";
     }),
-    compactAt: Effect.fn("ProjectStoreV2.compactAt")(function* (projectId: ProjectId) {
+    compactAt: Effect.fn("ProjectStoreV2.compactAt")(function* (threadId: string) {
       const [profile] = yield* sql<{ threshold: number }>`
         SELECT COALESCE(json_extract(settings_json,'$.compactAt'),40000) AS threshold
-        FROM workspace_profiles p JOIN profile_projects b ON b.profile_id=p.id
-        WHERE b.project_id=${projectId} AND p.archived=0
+        FROM workspace_profiles p JOIN workspace_profile_threads b ON b.profile_id=p.id
+        WHERE b.thread_id=${threadId} AND p.archived=0
           AND COALESCE(json_extract(settings_json,'$.autoCompact'),1)=1
       `.pipe(mapError("compactAt"));
       return profile?.threshold;

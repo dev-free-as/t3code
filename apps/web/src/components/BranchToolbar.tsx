@@ -1,3 +1,4 @@
+import { DraftProfilePicker } from "./sidebar/ProfileSwitcher";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
@@ -870,6 +871,9 @@ export const BranchToolbar = memo(function BranchToolbar({
     onAddToMachine,
   } satisfies RunContextSelectorProps;
 
+  const profilePicker = draftId ? (
+    <DraftProfilePicker environmentId={environmentId} projectId={projectId} draftId={draftId} />
+  ) : null;
   if (layout === "panel") {
     const showMachine =
       activeEnvironmentOption !== null ||
@@ -893,6 +897,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           />
         ) : null}
         {showWorkspaceRow ? <RunContextSelector {...runContextProps} mode="workspace" /> : null}
+        {showWorkspaceRow ? profilePicker : null}
         {showBranchRow ? (
           <BranchToolbarBranchSelector
             displayMode="panel"
@@ -970,6 +975,7 @@ export const BranchToolbar = memo(function BranchToolbar({
         </div>
       ) : null}
 
+      {profilePicker}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}

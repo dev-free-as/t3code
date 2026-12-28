@@ -3536,6 +3536,12 @@ const make = Effect.gen(function* () {
         .split(/\s+/)
         .filter(Boolean);
       return {
+        profiles: yield* sql<{
+          id: string;
+          name: string;
+        }>`SELECT id,name FROM workspace_profiles WHERE archived=0 ORDER BY position,id`.pipe(
+          Effect.orElseSucceed(() => []),
+        ),
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
@@ -3775,6 +3781,7 @@ const make = Effect.gen(function* () {
               parentRunId: parentRun.id,
               parentNodeId,
               task: taskPrompt(input),
+              ...(input.target?.profileId ? { workspaceProfileId: input.target.profileId } : {}),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               runtimeMode,
@@ -4148,6 +4155,9 @@ const make = Effect.gen(function* () {
                   threadId,
                   projectId: parent.thread.projectId,
                   title,
+                  ...(request.target?.profileId
+                    ? { workspaceProfileId: request.target.profileId }
+                    : {}),
                   ...(request.title?.trim() ? { titleRenamed: true } : {}),
                   modelSelection,
                   runtimeMode,

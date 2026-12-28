@@ -66,6 +66,7 @@ export const WorkspaceProfile = Schema.Struct({
   createdAt: Schema.String,
   updatedAt: Schema.String,
   projectIds: Schema.Array(Schema.String),
+  memoryThreadId: Schema.optional(Schema.NullOr(ThreadId)),
 });
 export type WorkspaceProfile = typeof WorkspaceProfile.Type;
 

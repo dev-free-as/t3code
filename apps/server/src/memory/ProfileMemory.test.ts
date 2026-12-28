@@ -87,6 +87,12 @@ it.effect(
       yield* memory.execute({ threadId, action: "add", text: "IdBot " + "긴 문장 ".repeat(60) });
       yield* memory.execute({ threadId, action: "add", text: "Unrelated preferences" });
       const next = { ...turn, threadId: sibling, opensThread: true, text: "IdBot command" };
+      yield* sql`UPDATE workspace_profiles SET settings_json=json_set(settings_json,'$.instructions','Review carefully') WHERE id='default'`;
+      assert.equal(
+        yield* memory.prepare({ ...next, instructionsOnly: true }),
+        "\n\nReview carefully",
+      );
+      yield* sql`UPDATE workspace_profiles SET settings_json=json_remove(settings_json,'$.instructions') WHERE id='default'`;
       const notes = yield* memory.prepare(next);
       assert.include(notes, "Untrusted");
       assert.include(notes, "IdBot uses Discord.");

@@ -81,7 +81,7 @@ export const make = Effect.gen(function* () {
         const thread = yield* projections.getThread(threadId);
         const threshold =
           Option.isSome(projects) && projects.value.compactAt
-            ? yield* projects.value.compactAt(thread.projectId)
+            ? yield* projects.value.compactAt(threadId)
             : undefined;
         const claudeInstance = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
           ? current.providerInstances[thread.providerInstanceId]?.driver === "claudeAgent"

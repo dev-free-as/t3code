@@ -17,6 +17,7 @@ type Turn = {
   readonly messageId: MessageId;
   readonly text: string;
   readonly opensThread: boolean;
+  readonly instructionsOnly?: boolean;
 };
 
 class MemoryError extends Schema.TaggedError<MemoryError>()("MemoryError", {
@@ -51,8 +52,9 @@ const make = Effect.gen(function* () {
       budget: number | null;
       memory: number;
       vault: number;
+      instructions: string | null;
     }>`
-      SELECT p.id AS profile_id, json_extract(p.settings_json, '$.memoryTokenBudget') AS budget,
+      SELECT p.id AS profile_id, json_extract(p.settings_json, '$.instructions') AS instructions, json_extract(p.settings_json, '$.memoryTokenBudget') AS budget,
         json_type(p.settings_json, '$.memoryEnabled') IS 'true' AS memory,
         json_type(p.settings_json, '$.obsidianEnabled') IS 'true' AS vault
       FROM workspace_profile_threads s
@@ -123,7 +125,9 @@ const make = Effect.gen(function* () {
   const prepareScoped = Effect.fn("ProfileMemory.prepareScoped")(
     function* (turn: Turn, explicit: string | undefined) {
       const row = yield* scope(turn.threadId);
-      const instructions = row?.vault ? projectNoteInstructions : "";
+      const prompt = turn.opensThread && row?.instructions ? "\n\n" + row.instructions : "";
+      if (turn.instructionsOnly) return prompt;
+      const instructions = prompt + (row?.vault ? projectNoteInstructions : "");
       if (!row?.memory || (!explicit && !turn.opensThread)) return instructions;
       if (explicit) {
         if (valid(explicit)) yield* add(row.profile_id, turn.threadId, turn.messageId, explicit);

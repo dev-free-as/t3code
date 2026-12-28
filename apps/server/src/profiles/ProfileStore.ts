@@ -54,6 +54,9 @@ const make = Effect.gen(function* () {
         readonly projectIds: string;
       }>`
       SELECT id, name, description, icon, color, archived, created_at AS createdAt,
+        (SELECT w.thread_id FROM workspace_profile_threads w JOIN orchestration_v2_projection_threads t USING(thread_id)
+          JOIN projection_projects j ON j.project_id=w.project_id
+          WHERE w.profile_id=p.id AND t.deleted_at IS NULL AND j.deleted_at IS NULL LIMIT 1) AS memoryThreadId,
         updated_at AS updatedAt, settings_json AS settings,
         (SELECT json_group_array(project_id ORDER BY project_id) FROM profile_projects
           WHERE profile_id = p.id) AS projectIds
@@ -125,7 +128,11 @@ const make = Effect.gen(function* () {
             updated_at = ${now} WHERE id = ${id}`;
             break;
           case "delete":
-            if (id === "default" || profile.projectIds.length > 0) {
+            if (
+              id === "default" ||
+              profile.projectIds.length > 0 ||
+              (yield* sql`SELECT 1 FROM thread_profiles WHERE profile_id=${id} LIMIT 1`).length
+            ) {
               return yield* new ProfileStoreError({
                 reason: "Only empty non-default profiles can be deleted.",
               });
@@ -133,18 +140,15 @@ const make = Effect.gen(function* () {
             yield* sql`DELETE FROM workspace_profiles WHERE id = ${id}`;
             break;
           case "bindProject": {
-            // Even an idle scheduled task could inherit new permissions on its next run.
             const moved = yield* sql`
             UPDATE profile_projects SET profile_id = ${id}
             WHERE project_id = ${input.projectId}
-              AND NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_threads WHERE project_id = ${input.projectId})
-              AND NOT EXISTS (SELECT 1 FROM scheduled_tasks WHERE project_id = ${input.projectId})
               AND EXISTS (SELECT 1 FROM projection_projects WHERE project_id = ${input.projectId} AND deleted_at IS NULL)
             RETURNING project_id
           `;
             if (profile.archived || moved.length !== 1) {
               return yield* new ProfileStoreError({
-                reason: "Choose an active profile and an empty project.",
+                reason: "Choose an active profile and an existing project.",
               });
             }
             yield* sql`UPDATE workspace_profiles SET updated_at = ${now} WHERE id = ${id}`;

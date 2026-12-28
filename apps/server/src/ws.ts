@@ -3938,6 +3938,9 @@ const layerWsRpc = (
                         workspaceStrategy,
                       });
                       return yield* ThreadMessageIntake.launchThread({
+                        ...(input.workspaceProfileId === undefined
+                          ? {}
+                          : { workspaceProfileId: input.workspaceProfileId }),
                         ...(projectCheckStartedAt && { projectCheckStartedAt }),
                         commandId: input.commandId,
                         ...(input.threadId === undefined ? {} : { threadId: input.threadId }),

@@ -125,7 +125,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverListProfiles]: AuthSettingsWriteScope,
   [WS_METHODS.serverProfileMemory]: AuthEnvironmentMaintainScope,
-  [WS_METHODS.serverMutateProfile]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverUpdateSettings]: AuthSettingsWriteScope,
   [WS_METHODS.serverSearchAcpRegistry]: AuthOrchestrationReadScope,
   [WS_METHODS.serverPrepareAcpRegistryAgent]: AuthProvidersManageScope,

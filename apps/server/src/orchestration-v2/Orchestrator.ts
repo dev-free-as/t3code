@@ -5290,6 +5290,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       interactionMode: command.interactionMode,
       branch: command.branch,
       worktreePath: command.worktreePath,
+      ...(command.workspaceProfileId === undefined
+        ? {}
+        : { workspaceProfileId: command.workspaceProfileId }),
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
       ...(group === undefined ? {} : { group }),
       activeProviderThreadId: null,
@@ -9374,7 +9377,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         DateTime.toEpochMillis(yield* DateTime.now),
         projects.compactAt
           ? yield* projects
-              .compactAt(projection.thread.projectId)
+              .compactAt(projection.thread.id)
               .pipe(Effect.orElseSucceed(() => undefined))
           : undefined,
       ) === null ||
@@ -12344,6 +12347,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,
+        ...(command.workspaceProfileId === undefined
+          ? {}
+          : { workspaceProfileId: command.workspaceProfileId }),
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {

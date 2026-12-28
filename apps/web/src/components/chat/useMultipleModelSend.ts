@@ -158,10 +158,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
         appAtomRegistry.get(fanoutSelectionsAtom) === submittedSelections;
       setThreadError(threadId, null);
       // Every thread a group draft starts joins the draft's group.
-      const group = draftSendGroup(
-        draftId ? useComposerDraftStore.getState().getDraftSession(draftId)?.group : undefined,
-        environmentId,
-      );
+      const draft = draftId ? useComposerDraftStore.getState().getDraftSession(draftId) : null;
+      const group = draftSendGroup(draft?.group, environmentId);
       const starts = Promise.all(
         targets.map(async (target) => {
           const started = await startFanoutThread({
@@ -203,6 +201,11 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       branch,
                       worktreePath: null,
                       createdAt: createdAt,
+                      ...(draft?.environmentId === environmentId &&
+                      draft.projectId === project.id &&
+                      draft.workspaceProfileId
+                        ? { workspaceProfileId: draft.workspaceProfileId }
+                        : {}),
                       ...(group ? { group } : {}),
                     },
                     prepareWorktree: {

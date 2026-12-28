@@ -122,6 +122,12 @@ export const OrchestratorMcpModelSelection = Schema.Any.check(
 ).pipe(Schema.decodeTo(ModelSelection, SchemaTransformation.passthrough({ strict: false })));
 
 export const OrchestratorMcpTarget = Schema.Struct({
+  profileId: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "Workspace profile id from orchestrator_capabilities. Local subagents inherit the parent profile when omitted.",
+    }),
+  ),
   providerInstanceId: Schema.optional(
     ProviderInstanceId.annotate({
       description: "Provider instance id from `orchestrator_capabilities`.",
@@ -1024,6 +1030,9 @@ export type OrchestratorMcpEnvironmentLinksResult =
   typeof OrchestratorMcpEnvironmentLinksResult.Type;
 
 export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
+  profiles: Schema.optional(
+    Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+  ),
   parentThreadId: Schema.NullOr(ThreadId),
   inheritedProviderInstanceId: Schema.NullOr(ProviderInstanceId),
   inheritedModel: Schema.NullOr(Schema.String),

@@ -1745,9 +1745,18 @@ export const layer = Layer.effect(
             ? yield* Effect.exit(
                 resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
                   Effect.flatMap((workspaceStrategy) =>
+                    sql<{ profileId: string | null }>`
+                      SELECT workspace_profile_id AS profileId FROM scheduled_tasks
+                      WHERE task_id=${active.id} AND project_id=${active.projectId}
+                    `.pipe(
+                      Effect.map(([row]) => ({ workspaceStrategy, profileId: row?.profileId })),
+                    ),
+                  ),
+                  Effect.flatMap(({ workspaceStrategy, profileId }) =>
                     threadLaunch.launch({
                       commandId,
                       projectId: active.projectId,
+                      ...(profileId ? { workspaceProfileId: profileId } : {}),
                       title: active.title,
                       titleRenamed: true,
                       modelSelection: active.modelSelection,

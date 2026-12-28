@@ -128,10 +128,26 @@ it.effect(
       assert.isDefined(added);
       assert.deepEqual(original?.projectIds, ["p"]);
       const id = added.id;
-      yield* Effect.flip(store.mutate({ action: "bindProject", id, projectId: "p" }));
+      yield* store.mutate({ action: "bindProject", id, projectId: "p" });
       const threads =
         yield* sql`SELECT profile_id FROM workspace_profile_threads WHERE thread_id = 't'`;
       assert.strictEqual(threads[0]?.profile_id, "default");
+      for (const [threadId, payload] of [
+        ["next", "{}"],
+        ["override", '{"workspaceProfileId":"default"}'],
+        ["child", '{"lineage":{"relationshipToParent":"subagent","parentThreadId":"override"}}'],
+      ] as const) {
+        yield* sql`INSERT INTO orchestration_v2_projection_threads
+          (thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+          VALUES (${threadId},'p','Test','codex','default','default','1','1',${payload})`;
+      }
+      assert.deepEqual(
+        (yield* sql`SELECT profile_id FROM workspace_profile_threads ORDER BY thread_id`).map(
+          (t) => t.profile_id,
+        ),
+        ["default", id, "default", "default"],
+      );
+      yield* store.mutate({ action: "bindProject", id: "default", projectId: "p" });
       yield* sql`
       INSERT INTO projection_projects (project_id,title,workspace_root,scripts_json,created_at,updated_at)
       VALUES ('new','New','/new','[]','2026-02-02','2026-02-02')
@@ -156,10 +172,13 @@ it.effect(
         VALUES ('task','Scheduled','Prompt',0,'{}','new','{}','{}','default','default','user','user',
           '2026-02-03','2026-02-03','idle',0)
       `;
-      yield* Effect.flip(store.mutate({ action: "bindProject", id: "default", projectId: "new" }));
+      yield* store.mutate({ action: "bindProject", id: "default", projectId: "new" });
+      const [scheduled] =
+        yield* sql`SELECT workspace_profile_id FROM scheduled_tasks WHERE task_id='task'`;
+      assert.equal(scheduled?.workspace_profile_id, id);
       yield* Effect.flip(store.mutate({ action: "delete", id }));
       const after = yield* store.mutate({ action: "duplicate", id });
-      assert.deepEqual(after[1]?.projectIds, ["new"]);
+      assert.deepEqual(after[1]?.projectIds, []);
       assert.deepEqual(after[2]?.projectIds, []);
       assert.deepEqual(yield* sql`PRAGMA foreign_key_check`, []);
     }).pipe(Effect.provide(db)),

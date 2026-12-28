@@ -98,3 +98,15 @@ it.effect(
       assert.strictEqual(yield* memory.prepare(next), "");
     }).pipe(Effect.provide(layer)),
 );
+
+it.effect("requests an AI-written task summary only in the thread's opted-in profile", () =>
+  Effect.gen(function* () {
+    const { sql, memory } = yield* seed;
+    const turn = { threadId, messageId: MessageId.make("m"), opensThread: false, text: "Fix it" };
+    yield* sql`UPDATE workspace_profiles SET settings_json='{"obsidianEnabled":true}' WHERE id='default'`;
+    assert.include(yield* memory.prepare(turn), "Obsidian · ");
+    assert.strictEqual(yield* memory.prepare({ ...turn, threadId: other }), "");
+    yield* sql`UPDATE workspace_profiles SET settings_json='{}' WHERE id='default'`;
+    assert.strictEqual(yield* memory.prepare(turn), "");
+  }).pipe(Effect.provide(layer)),
+);

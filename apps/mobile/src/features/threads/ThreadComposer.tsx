@@ -86,7 +86,7 @@ import { useProject, useProjects, useVisibleThreadShells } from "../../state/ent
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -140,6 +140,7 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import { ComposerContextControl } from "./ComposerContextControl";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { watchShownPage } from "./threadForkNavigation";
@@ -1353,6 +1354,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   entering={compactEditor.toolbarControlsEntering}
                 >
                   {compactControl}
+                  {compactEditor.isExpanded ? (
+                    <ComposerContextControl
+                      environmentId={props.environmentId}
+                      projectId={props.selectedThread.projectId}
+                      threadRef={
+                        props.isDraft
+                          ? null
+                          : scopeThreadRef(props.environmentId, props.selectedThread.id)
+                      }
+                      driver={selectedProviderStatus?.driver}
+                      size={usesLargeControls ? "large" : "regular"}
+                    />
+                  ) : null}
                   {modelControl}
                 </Animated.View>
                 <ComposerDictationButton

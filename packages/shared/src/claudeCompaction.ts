@@ -44,3 +44,18 @@ export function claudeResumeCompactionAge(questionAnswer: {
  * idleCompaction default of 200K.
  */
 export const COMPACTION_SUGGESTION_MIN_TOKENS = 200_000;
+
+/** Context size at which a finished turn compacts: the chosen one, or sooner if the model fills up first. */
+export function compactionLimit(
+  chosen: number,
+  usage: {
+    readonly maxTokens?: number | null | undefined;
+    readonly autoCompactThreshold?: number | null | undefined;
+  },
+): number {
+  const { maxTokens, autoCompactThreshold } = usage;
+  const safeLimit = maxTokens
+    ? Math.max(1, maxTokens - Math.min(8192, Math.ceil(maxTokens / 5)))
+    : Infinity;
+  return Math.min(chosen, safeLimit, autoCompactThreshold ?? Infinity);
+}

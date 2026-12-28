@@ -2363,6 +2363,9 @@
   "f7ac5250636f5042": "Wzmianki",
   "1dababaacd5f2de7": "Pull requesty są niedostępne dla tego projektu.",
   "0da821c9ea7d44c7": "Brak pasujących pull requestów.",
+  "b3c485df37031d01": "Nie udało się zapisać rozmiaru kompaktowania",
+  "2abd43816f65bb14": "Automatyczne kompaktowanie kontekstu",
+  "6c6ed2c6f2fa4d75": ["Kontekst: wykorzystano ", ["label"]],
   "134dda79db45a126": "Kopiuj ID",
   "3511278d5dd9baa7": "powyżej tempa",
   "0917c826a5fdee5a": "w tempie",
@@ -4389,6 +4392,12 @@
   "87bf9917a9349f91": [["hours"], " godz. ", ["minutes"], " min"],
   "16fdda75ed209332": "Środowisko nie ma sesji.",
   "73697a9ce78c8797": "Środowisko źródłowe nie jest połączone.",
+  "7777c6f07209da42": "Tylko gdy jest prawie pełny",
+  "5f43018bf26fe8cd": ["Przy ", ["tokens"], " tokenów"],
+  "e634415f31ab0857": "Własny rozmiar",
+  "3ca020917e1b1364": "Wpisz co najmniej 10k tokenów, na przykład 150k.",
+  "7da0dea9aa6ab7b7": ["Dotyczy wszystkich wątków w profilu ", ["profile"], ". T3 Code sprawdza rozmiar po zakończeniu odpowiedzi."],
+  "5a6392dfcf3a38ce": "Tylko wątki Claude i Codex są kompaktowane przy wybranym rozmiarze.",
   "a4737907fab5726a": "Folder dla wątków bez projektu nie dotarł jeszcze na to urządzenie. Spróbuj ponownie.",
   "c4b7304c1507325a": [
     [

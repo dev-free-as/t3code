@@ -72,6 +72,13 @@ export type WorkspaceProfile = typeof WorkspaceProfile.Type;
 export const ProfileMutation = Schema.Union([
   Schema.Struct({ action: Schema.Literal("create"), name: Name }),
   Schema.Struct({ action: Schema.Literal("update"), ...editable }),
+  // Only these two fields, so the composer never writes back a stale copy of the other settings.
+  Schema.Struct({
+    action: Schema.Literal("setCompaction"),
+    id: Name,
+    autoCompact: Schema.Boolean,
+    compactAt: Budget,
+  }),
   Schema.Struct({ action: Schema.Literal("archive"), id: Name, archived: Schema.Boolean }),
   Schema.Struct({ action: Schema.Literal("duplicate"), id: Name }),
   Schema.Struct({ action: Schema.Literal("delete"), id: Name }),

@@ -72,6 +72,15 @@ it.effect("preserves profile settings, order and archive state and rejects stale
       color: "#123abc",
       settings,
     });
+    settings.compactAt = 150000;
+    settings.autoCompact = false;
+    const [, resized] = yield* store.mutate({
+      action: "setCompaction",
+      id,
+      autoCompact: false,
+      compactAt: 150000,
+    });
+    assert.deepEqual([resized?.name, resized?.settings], ["Bot", settings]);
     const [, , copy] = yield* store.mutate({ action: "duplicate", id });
     assert.isDefined(copy);
     assert.notStrictEqual(copy.id, id);

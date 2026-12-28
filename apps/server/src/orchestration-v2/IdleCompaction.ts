@@ -3,7 +3,10 @@ import {
   type OrchestrationV2PendingBackgroundTask,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
-import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompaction";
+import {
+  COMPACTION_SUGGESTION_MIN_TOKENS,
+  compactionLimit,
+} from "@t3tools/shared/claudeCompaction";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 
@@ -130,14 +133,7 @@ export function idleCompactionWindow(
     usage &&
     Date.parse(usage.updatedAt) >= DateTime.toEpochMillis(latestRun.requestedAt)
   ) {
-    const capacity = usage.maxTokens;
-    const safeLimit =
-      capacity && capacity > 0
-        ? Math.max(1, capacity - Math.min(8192, Math.ceil(capacity / 5)))
-        : Infinity;
-    if (
-      usage.usedTokens >= Math.min(threshold, safeLimit, usage.autoCompactThreshold ?? Infinity)
-    ) {
+    if (usage.usedTokens >= compactionLimit(threshold, usage)) {
       if (pendingNativeBackgroundWork.length || runs.some((r) => r.status === "queued"))
         return null;
       return {

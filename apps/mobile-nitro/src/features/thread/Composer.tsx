@@ -202,6 +202,7 @@ import {
   useComposerLocalCommands,
 } from "./composerLocalCommands.ts";
 import { ComposerFeedback } from "./ComposerFeedback.tsx";
+import { ComposerContextControl } from "./ComposerContextControl.tsx";
 import { ComposerUsageLimits } from "./ComposerUsageLimits.tsx";
 import { useDictation } from "./dictation.ts";
 import { globalVoiceSession } from "../voice/voiceSession.ts";
@@ -536,6 +537,11 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
       <Icon name="chevron.down" size={10} color={theme.secondary} />
     </Pressable>
   );
+}
+
+function ContextControl(props: { readonly threadRef: ScopedThreadRef }) {
+  const { driver } = useModelSummary(props.threadRef);
+  return <ComposerContextControl threadRef={props.threadRef} driver={driver} />;
 }
 
 // Dictation can outlive the composer that started it and finish in a reopened thread.
@@ -1804,6 +1810,7 @@ export const Composer = memo(function Composer(props: {
       {compactControl}
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
+      {expanded ? <ContextControl threadRef={props.threadRef} /> : null}
       {expanded ? <View layout={{ flex: 1 }} /> : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton

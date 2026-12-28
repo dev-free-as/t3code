@@ -258,6 +258,24 @@ export function deriveLatestContextWindowSnapshot(
   return null;
 }
 
+/** The context the thread's active provider session holds now. */
+export function threadContextWindow(
+  projection: Pick<
+    ThreadStructure,
+    "thread" | "contextTransfers" | "providerThreads" | "providerTurns" | "runs" | "attempts"
+  >,
+  visibleTurnItems: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>,
+): ContextWindowSnapshot | null {
+  const providerThread = projection.providerThreads.find(
+    (thread) => thread.id === projection.thread.activeProviderThreadId,
+  );
+  return deriveLatestContextWindowSnapshot(
+    visibleTurnItems,
+    latestProviderTurnTokenUsage(keptProviderTurns(projection), projection, providerThread),
+    providerThread,
+  );
+}
+
 export function hasDismissedResumeCompaction(
   activities: ReadonlyArray<{ readonly kind: string; readonly payload: unknown }>,
 ): boolean {

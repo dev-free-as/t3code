@@ -108,6 +108,13 @@ const make = Effect.gen(function* () {
             description = ${input.description}, icon = ${input.icon}, color = ${input.color},
             settings_json = ${yield* encodeSettings(input.settings)}, updated_at = ${now} WHERE id = ${id}`;
             break;
+          case "setCompaction": {
+            const { autoCompact, compactAt } = input;
+            yield* sql`UPDATE workspace_profiles SET
+            settings_json = ${yield* encodeSettings({ ...profile.settings, autoCompact, compactAt })},
+            updated_at = ${now} WHERE id = ${id}`;
+            break;
+          }
           case "duplicate":
             yield* sql`
             INSERT INTO workspace_profiles (id, name, position, description, icon, color,

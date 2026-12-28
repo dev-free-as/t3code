@@ -136,6 +136,15 @@ it.effect("creates opted-in project folders and preserves edited task notes acro
       );
       assert.include(log, "sensitive message omitted");
       assert.notInclude(log, "private-value");
+      yield* sql`INSERT INTO projection_projects(project_id,title,workspace_root,scripts_json,created_at,updated_at)
+        VALUES ('s','No project','/scratch','[]','1','1')`;
+      yield* sql`UPDATE orchestration_v2_projection_threads SET project_id='s' WHERE thread_id='t'`;
+      yield* sql`INSERT INTO orchestration_v2_projection_messages
+        (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES ('u','t','r','user',0,'2','2','{"text":"Renamed 프로젝트 개발해줘"}'),
+        ('v','t','r','assistant',0,'3','3',json_object('text',${"Obsidian · 운영\n배포 확인을 마쳤다."}))`;
+      yield* flush(dir);
+      assert.lengthOf(yield* fs.readDirectory(path.join(project, "운영")), 1);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: path.join(dir, "state.sqlite") })));
   }).pipe(Effect.provide(NodeServices.layer)),
 );

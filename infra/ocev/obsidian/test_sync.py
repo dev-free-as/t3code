@@ -68,6 +68,30 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(subprocess.run([sys.executable, HERE / "sync.py"], env=self.env, capture_output=True).returncode, code)
         return {str(p.relative_to(self.vault)): p.read_text(encoding="utf-8") for p in self.vault.rglob("*") if p.is_file()}
 
+    def test_project_notes(self):
+        self.db.executescript("""
+            ALTER TABLE workspace_profiles ADD COLUMN settings_json DEFAULT '{"obsidianEnabled":true}';
+            ALTER TABLE workspace_profiles ADD COLUMN archived DEFAULT 0;
+            CREATE TABLE vault_projects(profile_id,project_id);
+            CREATE TABLE profile_projects(profile_id,project_id);
+            CREATE TABLE projection_projects(project_id,deleted_at);
+            INSERT INTO vault_projects VALUES('p1','bot');
+            INSERT INTO profile_projects VALUES('p1','bot');
+            INSERT INTO projection_projects VALUES('bot',NULL);
+        """)
+        folder = self.state / "Vault/Profiles" / digest("p1") / "Projects" / ("이드봇 - " + digest("bot")[:20]) / "수정"
+        folder.mkdir(parents=True)
+        (folder / "note.md").write_text("# 수정 · 2026-12-28T13:00:00Z\n\n    오류 해결\n")
+        (folder / "link.md").symlink_to(folder / "note.md")
+        files = self.sync()
+        self.assertEqual(len(files), 1)
+        path = next(iter(files))
+        self.assertIn("이드봇", path)
+        self.assertIn("수정", path)
+        self.assertIn("오류 해결", files[path])
+        (self.vault / path).write_text("edited")
+        self.assertEqual(self.sync()[path], "edited")
+
     def test_follows_a_conversation(self):
         self.assertEqual(self.sync(), {})
         self.thread("t1", "Login: fix/check?")

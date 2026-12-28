@@ -1,0 +1,9 @@
+[Unit]
+Description=Export OCEV Obsidian notes every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

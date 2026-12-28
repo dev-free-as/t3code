@@ -82,6 +82,38 @@ out of the artifact.
    access, pairing, reconnect and queued work from two devices. Enable startup
    only after verifying restart behavior and resource use.
 
+## Send conversations to an Obsidian vault
+
+OCEV writes notes for profiles with Obsidian turned on to its own private folder.
+Use the scripts in `infra/ocev/obsidian` when your vault belongs to another account
+on the same machine. New conversations then appear in the vault within two minutes
+as `OCEV/<profile>/<date> <title>.md`.
+
+Notes you edit, move or delete in the vault are never overwritten. A later message
+in that conversation adds a new note instead. Deleting a conversation in OCEV
+keeps its note.
+
+1. As the service account, close its home to everyone else, then let the vault owner
+   read only the export folder. The `setfacl` command comes from the `acl` package.
+
+   ```bash
+   chmod o-rwx ~ ~/.[!.]*/
+   mkdir -m 700 ~/obsidian-export
+   setfacl -m "u:$vault_owner:--x" ~
+   setfacl -m "u:$vault_owner:r-x" ~/obsidian-export
+   ```
+
+2. Copy `export.py` to `~/.local/lib/ocev-obsidian/` in the service account and
+   `sync.py` to the same folder in the vault owner's account. The defaults are
+   `/home/ocev/obsidian-export` and `~/ObsidianVault`. Set `OCEV_EXPORT` or
+   `OCEV_VAULT` in the unit to change them.
+3. Install the matching `.service` and `.timer` files under
+   `~/.config/systemd/user/` in each account, reload the user manager and run
+   `systemctl --user enable --now` on the timer. Both accounts need lingering.
+
+To stop, disable `ocev-obsidian-sync.timer` in the vault owner's account.
+Existing notes stay.
+
 ## Rollback
 
 Stop the unit, preserve failed state and diagnostics privately, switch the

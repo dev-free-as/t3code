@@ -1,0 +1,9 @@
+[Unit]
+Description=Add OCEV conversations to the Obsidian vault
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/lib/ocev-obsidian/sync.py
+TimeoutStartSec=50
+Nice=10
+LogLevelMax=notice

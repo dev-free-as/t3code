@@ -3318,6 +3318,7 @@ export const layerOrchestrationDispatchWsRpc = (options: {
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const analytics = yield* AnalyticsService.AnalyticsService;
+      const chatWorkspace = yield* Effect.serviceOption(ThreadWorkspaceService.ThreadWorkspaceService);
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
         const usage = commandFeatureUsage(command);
         return Effect.all(
@@ -3381,7 +3382,15 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                 )
                 .pipe(
                   Effect.tap((result) =>
-                    result.replayed ? Effect.void : recordClientCommandAnalytics(command),
+                    result.replayed ? Effect.void : recordClientCommandAnalytics(command).pipe(
+                      Effect.andThen(
+                        command.type === "message.dispatch" && !command.guestMessageId &&
+                        !command.scheduledTaskId && !command.senderThreadId && !command.linkedSender &&
+                        !command.notification && !command.idleCompaction && Option.isSome(chatWorkspace)
+                          ? chatWorkspace.value.routeChat(command.threadId, command.messageId, command.text)
+                          : Effect.void,
+                      ),
+                    ),
                   ),
                   Effect.map((result) => ({ sequence: result.sequence })),
                   Effect.mapError((cause) => {

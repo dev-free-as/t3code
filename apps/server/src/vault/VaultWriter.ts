@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import { sensitive } from "../memory/memoryText.ts";
+import { chatProject } from "../project/chatProject.ts";
 import { parseProjectNote } from "./projectNote.ts";
 
 type Row = {
@@ -178,11 +179,15 @@ const flushProjects = Effect.fn("VaultWriter.flushProjects")(function* (stateDir
     yield* sql`UPDATE vault_projects SET next_try=CASE WHEN ${ok ? 1 : 0} THEN -1 ELSE unixepoch()+60 END
       WHERE profile_id=${row.profile_id} AND project_id=${row.project_id}`;
   }
-  const notes = yield* sql<Project & { sequence: number; stamp: string; text: string }>`
-    SELECT v.*,n.sequence,q.stamp,json_extract(m.payload_json,'$.text') AS text
+  const notes = yield* sql<Project & { sequence: number; stamp: string; text: string; request: string | null }>`
+    SELECT v.*,n.sequence,q.stamp,json_extract(m.payload_json,'$.text') AS text,
+      (SELECT json_extract(u.payload_json,'$.text') FROM orchestration_v2_projection_messages u
+       WHERE u.thread_id=m.thread_id AND u.run_id=m.run_id AND u.role='user'
+       ORDER BY u.created_at DESC LIMIT 1) AS request
     FROM vault_project_notes n JOIN vault_outbox q USING(sequence)
-    JOIN workspace_profile_threads w ON w.thread_id=q.thread_id AND w.profile_id=q.profile_id AND w.project_id=n.project_id
+    JOIN workspace_profile_threads w ON w.thread_id=q.thread_id AND w.profile_id=q.profile_id
     JOIN vault_projects v ON v.profile_id=q.profile_id AND v.project_id=n.project_id
+    JOIN profile_projects binding ON binding.project_id=v.project_id AND binding.profile_id=v.profile_id
     JOIN workspace_profiles p ON p.id=v.profile_id
     JOIN projection_projects j ON j.project_id=v.project_id
     JOIN orchestration_v2_projection_messages m ON m.message_id=q.source_id AND m.thread_id=q.thread_id
@@ -191,7 +196,19 @@ const flushProjects = Effect.fn("VaultWriter.flushProjects")(function* (stateDir
       AND json_type(p.settings_json,'$.obsidianEnabled')='true'
     ORDER BY n.next_try,n.sequence LIMIT 16`;
   for (const row of notes) {
-    const ok = yield* Effect.tryPromise(() => writeProjectNote(stateDir, row)).pipe(
+    // The first reply can reach the vault before the workspace becomes idle.
+    let destination: Project = row;
+    if (row.title === "No project" && row.request) {
+      const choices = yield* sql<Project & { original: string }>`
+        SELECT v.profile_id,v.project_id,j.title,v.title AS original
+        FROM vault_projects v JOIN profile_projects b USING(profile_id,project_id)
+        JOIN projection_projects j USING(project_id)
+        WHERE v.profile_id=${row.profile_id} AND v.project_id<>${row.project_id}
+          AND j.deleted_at IS NULL AND j.archived_at IS NULL`;
+      const match = chatProject(row.request, choices);
+      if (match) destination = { ...match, title: match.original };
+    }
+    const ok = yield* Effect.tryPromise(() => writeProjectNote(stateDir, { ...row, ...destination })).pipe(
       Effect.isSuccess,
     );
     yield* sql`UPDATE vault_project_notes SET next_try=CASE WHEN ${ok ? 1 : 0} THEN -1 ELSE unixepoch()+60 END

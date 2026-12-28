@@ -22,6 +22,47 @@ def replace(path, write):
     os.replace(tmp, path)
 
 
+def projects(db, index):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='vault_projects'").fetchone():
+        return
+    rows = db.execute("""
+        SELECT v.profile_id, p.name, v.project_id FROM vault_projects v
+        JOIN workspace_profiles p ON p.id=v.profile_id
+        JOIN profile_projects b USING(profile_id,project_id)
+        JOIN projection_projects j ON j.project_id=v.project_id
+        WHERE j.deleted_at IS NULL AND p.archived=0
+          AND json_type(p.settings_json,'$.obsidianEnabled')='true'""")
+    for profile, name, project in rows:
+        root = STATE / "Vault/Profiles" / digest(profile) / "Projects"
+        if any(d.is_symlink() for d in (root, root.parent, root.parent.parent)):
+            continue
+        suffix = digest(project)[:20]
+        for folder in root.glob("* - " + suffix):
+            if folder.is_symlink() or not folder.is_dir():
+                continue
+            label = folder.name[:-23]
+            # The existing receiver creates one folder per profile and sanitizes separators.
+            group = f"{name[:12]} · {label[:33]} · {digest(profile + ':' + project)[:10]}"
+            for category in ("수정", "개발", "설계", "운영", "조사", "기타"):
+                directory = folder / category
+                if directory.is_symlink():
+                    continue
+                for note in directory.glob("*.md"):
+                    if note.is_symlink() or not note.is_file() or note.stat().st_size > 8192:
+                        continue
+                    match = re.fullmatch(r"# " + category + r" · ([0-9T:.Z+-]+)\n\n    ([^\r\n]+)\n",
+                                         note.read_text(encoding="utf-8", errors="replace"))
+                    if not match or SENSITIVE.search(match[2]):
+                        continue
+                    stamp, body = match.groups()
+                    key = digest("project:" + str(note.relative_to(STATE)))
+                    index[key] = {"profile": group, "title": category + " · " + body[:42]}
+                    target = OUT / (key + ".md")
+                    block = f"\n## {stamp} · assistant\n\n    {body}\n\n<!-- ocev:{key} -->\n"
+                    if not target.exists() or target.read_text(encoding="utf-8") != block:
+                        replace(target, lambda tmp: tmp.write_text(block, encoding="utf-8"))
+
+
 def main():
     if not (STATE / "Vault/Profiles").is_dir():
         return
@@ -32,8 +73,9 @@ def main():
         " FROM workspace_profile_threads w JOIN workspace_profiles p ON p.id = w.profile_id"
         " JOIN orchestration_v2_projection_threads t ON t.thread_id = w.thread_id"
         " WHERE t.deleted_at IS NULL").fetchall()
-    db.close()
     index = {}
+    projects(db, index)
+    db.close()
     for thread, profile, name, title in rows:
         key = digest(thread)
         source = STATE / "Vault/Profiles" / digest(profile) / "Sessions" / (key + ".md")

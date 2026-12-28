@@ -12,6 +12,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import { chatProject } from "./chatProject.ts";
 
 import {
   OrchestratorDispatchError,
@@ -54,6 +56,11 @@ const workspaceFailure = (fallback: string) => (cause: unknown) =>
 export class ThreadWorkspaceService extends Context.Service<
   ThreadWorkspaceService,
   {
+    readonly routeChat: (
+      threadId: ThreadId,
+      messageId: string,
+      text: string,
+    ) => Effect.Effect<void>;
     readonly moveWorkspace: (input: {
       readonly threadId: ThreadId;
       readonly target: ThreadWorkspaceDestination;
@@ -396,7 +403,57 @@ const make = Effect.gen(function* () {
     (effect, input) => moves.withLock(input.threadId, effect),
   );
 
-  return ThreadWorkspaceService.of({ promote, moveWorkspace });
+  const serviceScope = yield* Effect.scope;
+  const sql = yield* SqlClient.SqlClient;
+  const routeChat = Effect.fn("ThreadWorkspaceService.routeChat")(function* (
+    threadId: ThreadId,
+    messageId: string,
+    text: string,
+  ) {
+    if (!text.trim() || text.length > 1500) return;
+    const route = Effect.gen(function* () {
+      const shell = yield* threads.getThreadShell(threadId);
+      if (!shell || !(yield* managedFolders.isScratchProject(shell.projectId))) return;
+      for (let attempt = 0; attempt < 360; attempt++) {
+        yield* Effect.sleep("5 seconds");
+        const [latest] = yield* sql<{ message_id: string }>`
+          SELECT m.message_id FROM orchestration_v2_projection_messages m
+          JOIN orchestration_v2_projection_threads t USING(thread_id)
+          WHERE m.thread_id=${threadId} AND m.role='user' AND t.project_id=${shell.projectId}
+            AND t.archived_at IS NULL AND t.deleted_at IS NULL
+          ORDER BY m.created_at DESC LIMIT 1`;
+        if (latest?.message_id !== messageId) return;
+        const records = yield* threads.getThreadRecords(
+          threadId,
+          ["runs", "runtimeRequests"],
+          UNFINISHED_WORK_RECORD_FILTER,
+        );
+        if ((yield* threads.getWorkspaceMoveBlocker(records)) !== null) continue;
+        const choices = yield* sql<{ project_id: string; title: string }>`
+          SELECT j.project_id,j.title FROM projection_projects j JOIN profile_projects b USING(project_id)
+          JOIN workspace_profile_threads w ON w.profile_id=b.profile_id
+          WHERE w.thread_id=${threadId} AND w.project_id=${shell.projectId} AND j.project_id<>w.project_id
+            AND j.archived_at IS NULL AND j.deleted_at IS NULL`;
+        const project = chatProject(text, choices);
+        if (!project) return;
+        const current = yield* threads.getThreadShell(threadId);
+        if (current?.projectId !== shell.projectId || current.worktreePath !== shell.worktreePath)
+          return;
+        yield* moveWorkspace({
+          threadId,
+          target: { type: "project", projectId: ProjectId.make(project.project_id) },
+        });
+        return;
+      }
+    });
+    yield* route.pipe(
+      Effect.catch(() => Effect.logWarning("Automatic project move skipped")),
+      Effect.interruptible,
+      Effect.forkIn(serviceScope),
+    );
+  });
+
+  return ThreadWorkspaceService.of({ promote, moveWorkspace, routeChat });
 });
 
 export const layer = Layer.effect(ThreadWorkspaceService, make);

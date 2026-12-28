@@ -4,7 +4,7 @@ const categories = ["수정", "개발", "설계", "운영", "조사", "기타"] 
 const prefix = "Obsidian · ";
 
 export const projectNoteInstructions =
-  "\n\nThis profile saves project memory to Obsidian. When work yields a durable decision, fix or implementation detail, end your final answer with two plain lines. On the first write '" +
+  "\n\nWhen the user explicitly asks to create a T3 project, check t3_project_list and reuse a unique matching project or use t3_project_create with the requested name. Never create one from a mere mention. A No project chat can switch to the named project after this turn finishes.\n\nThis profile saves project memory to Obsidian. When work yields a durable decision, fix or implementation detail, end your final answer with two plain lines. On the first write '" +
   prefix +
   "' followed by one category (" +
   categories.join(", ") +

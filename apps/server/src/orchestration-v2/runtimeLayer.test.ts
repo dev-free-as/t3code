@@ -559,7 +559,7 @@ const layerProjectDeletionTest = Layer.mergeAll(
   Layer.provide(layerGitWorkflowTest),
   Layer.provide(McpSessionRegistryTestkit.layer),
   Layer.provide(McpProviderSessions.layer),
-  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
   // Exposed so tests can reach the attachments directory that resource cleanup removes from.
   Layer.provideMerge(layerServerConfig),
@@ -5943,6 +5943,29 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
     Orchestrator.OrchestratorV2.pipe(
       Effect.flatMap((orchestrator) => orchestrator.getThreadShell(threadId)),
     );
+
+  it.effect("routes a scratch chat after a matching project is created", () =>
+    Effect.gen(function* () {
+      const workspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
+      const projects = yield* ProjectService.ProjectService;
+      const sql = yield* SqlClient.SqlClient;
+      const { folder, createThread } = yield* setup("auto-route");
+      const threadId = yield* createThread("main", folder);
+      yield* sql`INSERT INTO orchestration_v2_projection_messages
+        (message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES ('auto-route',${threadId},'user',0,'1','1','{"text":"이드봇 프로젝트 만들어줘"}')`;
+      yield* workspace.routeChat(threadId, "auto-route", "이드봇 프로젝트 만들어줘");
+      const projectId = ProjectId.make("auto-route-target");
+      yield* projects.create({
+        commandId: CommandId.make("auto-route-create"),
+        projectId,
+        title: "이드봇",
+        workspaceRoot: yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped(),
+      });
+      yield* TestClock.adjust("10 seconds");
+      assert.equal((yield* shellOf(threadId))?.projectId, projectId);
+    }).pipe(Effect.scoped),
+  );
 
   it.effect("moves every thread in the folder and its bound tasks into one project", () =>
     Effect.gen(function* () {

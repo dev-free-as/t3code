@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import { projectNoteInstructions } from "../vault/projectNote.ts";
 import { normalizeMemory as normalize, validMemory as valid } from "./memoryText.ts";
 
 type Turn = {
@@ -45,14 +46,21 @@ const storeError = (cause: unknown) =>
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const scope = Effect.fn("ProfileMemory.scope")(function* (threadId: ThreadId) {
-    const [row] = yield* sql<{ profile_id: string; budget: number | null }>`
-      SELECT p.id AS profile_id, json_extract(p.settings_json, '$.memoryTokenBudget') AS budget
+    const [row] = yield* sql<{
+      profile_id: string;
+      budget: number | null;
+      memory: number;
+      vault: number;
+    }>`
+      SELECT p.id AS profile_id, json_extract(p.settings_json, '$.memoryTokenBudget') AS budget,
+        json_type(p.settings_json, '$.memoryEnabled') IS 'true' AS memory,
+        json_type(p.settings_json, '$.obsidianEnabled') IS 'true' AS vault
       FROM workspace_profile_threads s
       JOIN workspace_profiles p ON p.id = s.profile_id
       JOIN orchestration_v2_projection_threads t ON t.thread_id = s.thread_id
       JOIN projection_projects j ON j.project_id = s.project_id
       WHERE s.thread_id = ${threadId} AND t.deleted_at IS NULL AND j.deleted_at IS NULL
-        AND p.archived = 0 AND json_type(p.settings_json, '$.memoryEnabled') = 'true'
+        AND p.archived = 0
     `;
     return row;
   });
@@ -75,7 +83,7 @@ const make = Effect.gen(function* () {
   const execute = Effect.fn("ProfileMemory.execute")(
     function* (request: Request) {
       const row = yield* scope(request.threadId);
-      if (!row) return yield* new MemoryError({ reason: "Profile memory is unavailable." });
+      if (!row?.memory) return yield* new MemoryError({ reason: "Profile memory is unavailable." });
       const id = row.profile_id;
       if (request.action === "add" || request.action === "edit") {
         const text = request.text.trim();
@@ -115,15 +123,16 @@ const make = Effect.gen(function* () {
   const prepareScoped = Effect.fn("ProfileMemory.prepareScoped")(
     function* (turn: Turn, explicit: string | undefined) {
       const row = yield* scope(turn.threadId);
-      if (!row) return "";
+      const instructions = row?.vault ? projectNoteInstructions : "";
+      if (!row?.memory || (!explicit && !turn.opensThread)) return instructions;
       if (explicit) {
         if (valid(explicit)) yield* add(row.profile_id, turn.threadId, turn.messageId, explicit);
-        return "";
+        return instructions;
       }
       const terms = [
         ...new Set(normalize(turn.text.slice(0, 1024)).match(/[\p{L}\p{N}]{2,}/gu)),
       ].slice(0, 8);
-      if (terms.length === 0) return "";
+      if (terms.length === 0) return instructions;
       const rows = yield* sql<{ text: string }>`
       SELECT text FROM profile_memory_entries WHERE profile_id = ${row.profile_id}
         AND ${sql.or(terms.map((term) => sql`instr(normalized_text, ${term}) > 0`))}
@@ -139,7 +148,7 @@ const make = Effect.gen(function* () {
         const candidate = (context || prefix) + "\n" + (yield* encodeNote({ note: text }));
         if (encoder.encode(candidate).length <= limit) context = candidate;
       }
-      return context;
+      return instructions + context;
     },
     sql.withTransaction,
     Effect.mapError(storeError),
@@ -149,7 +158,6 @@ const make = Effect.gen(function* () {
     const explicit = /^(?:remember|기억해(?:줘| 줘)?)[ \t]*[:：][ \t]*([^\r\n]+)$/iu
       .exec(turn.text.trim())?.[1]
       ?.trim();
-    if (!explicit && !turn.opensThread) return "";
     return yield* prepareScoped(turn, explicit);
   });
 

@@ -552,6 +552,7 @@ const migrationEntries = [
   [192, "ProfileMemory", () => import("./Migrations/192_ProfileMemory.ts")],
   [193, "VaultOutbox", () => import("./Migrations/193_VaultOutbox.ts")],
   [194, "HermesArchive", () => import("./Migrations/194_HermesArchive.ts")],
+  [195, "VaultProjects", () => import("./Migrations/195_VaultProjects.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

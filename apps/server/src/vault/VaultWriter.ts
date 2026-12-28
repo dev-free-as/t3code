@@ -8,6 +8,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
+import { sensitive } from "../memory/memoryText.ts";
+import { parseProjectNote } from "./projectNote.ts";
 
 type Row = {
   sequence: number;
@@ -20,15 +22,17 @@ type Row = {
 };
 const digest = (value: string) => NodeCrypto.createHash("sha256").update(value).digest("hex");
 
+const vaultSensitive =
+  /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:bearer|authorization|cookie|password|passwd|api[_-]?key|token|secret)\b|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{8,}|[A-Za-z0-9_-]{40,}/iu;
+
+function containsSecret(text: string) {
+  const normalized = text.normalize("NFKC");
+  return sensitive.test(normalized) || vaultSensitive.test(normalized);
+}
+
 // Never render Markdown provided by a conversation as embeds or active links.
 function filtered(text: string) {
-  if (
-    /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:bearer|authorization|cookie|password|passwd|api[_-]?key|token|secret)\b|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{8,}|[A-Za-z0-9_-]{40,}/iu.test(
-      text,
-    )
-  ) {
-    return "[sensitive message omitted]";
-  }
+  if (containsSecret(text)) return "[sensitive message omitted]";
   return text
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/giu, "[email]")
     .replace(/https?:\/\/\S+/giu, "[url]")
@@ -39,9 +43,9 @@ function filtered(text: string) {
     .join("\n");
 }
 
-async function append(stateDir: string, row: Row) {
+async function vaultDirectory(stateDir: string, profileId: string, parts: string[]) {
   let dir = await NodeFSP.realpath(stateDir);
-  for (const part of ["Vault", "Profiles", digest(row.profile_id), "Sessions"]) {
+  for (const part of ["Vault", "Profiles", digest(profileId), ...parts]) {
     dir = NodePath.join(dir, part);
     await NodeFSP.mkdir(dir, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "EEXIST") throw error;
@@ -50,6 +54,11 @@ async function append(stateDir: string, row: Row) {
     if (!stat.isDirectory() || stat.isSymbolicLink() || (await NodeFSP.realpath(dir)) !== dir)
       throw new Error("Unsafe vault directory");
   }
+  return dir;
+}
+
+async function append(stateDir: string, row: Row) {
+  const dir = await vaultDirectory(stateDir, row.profile_id, ["Sessions"]);
   const id = digest(row.thread_id);
   const path = NodePath.join(dir, id + ".md");
   const header = "<!-- OCEV generated session " + id + " -->\n";
@@ -100,6 +109,96 @@ async function append(stateDir: string, row: Row) {
   }
 }
 
+type Project = { profile_id: string; project_id: string; title: string };
+
+function fileLabel(value: string) {
+  return Array.from(
+    value
+      .replace(/[^\p{L}\p{N} -]+/gu, " ")
+      .replace(/\s+/gu, " ")
+      .trim(),
+  )
+    .slice(0, 48)
+    .join("")
+    .trimEnd();
+}
+
+function projectFolder(row: Project) {
+  const title = row.title.normalize("NFKC");
+  const safe = filtered(title).trim() === title;
+  const label = safe ? fileLabel(title) : "";
+  return (label || "Project") + " - " + digest(row.project_id).slice(0, 20);
+}
+
+async function writeProjectNote(stateDir: string, row: Project & { text: string; stamp: string }) {
+  const note = parseProjectNote(row.text);
+  if (!note) return;
+  if (containsSecret(row.text)) return;
+  const body = filtered(note.summary.normalize("NFKC"));
+  const dir = await vaultDirectory(stateDir, row.profile_id, [
+    "Projects",
+    projectFolder(row),
+    note.category,
+  ]);
+  const target = NodePath.join(
+    dir,
+    (fileLabel(body) || note.category) + " - " + digest(body).slice(0, 24) + ".md",
+  );
+  const temp = NodePath.join(dir, "." + NodeCrypto.randomUUID() + ".tmp");
+  const file = await NodeFSP.open(temp, "wx", 0o600);
+  try {
+    await file.writeFile(
+      "# " + note.category + " · " + row.stamp.replace(/[^0-9T:.Z+-]/gu, "") + "\n\n" + body + "\n",
+    );
+    await file.sync();
+    // Publish a complete note only once. A replay never opens a user's existing file.
+    await NodeFSP.link(temp, target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+  } finally {
+    await file.close();
+    await NodeFSP.unlink(temp);
+  }
+}
+
+const flushProjects = Effect.fn("VaultWriter.flushProjects")(function* (stateDir: string) {
+  const sql = yield* SqlClient.SqlClient;
+  const projects = yield* sql<Project>`
+    SELECT v.* FROM vault_projects v
+    JOIN profile_projects b USING(profile_id,project_id)
+    JOIN workspace_profiles p ON p.id=v.profile_id
+    JOIN projection_projects j ON j.project_id=v.project_id
+    WHERE v.next_try BETWEEN 0 AND unixepoch() AND j.deleted_at IS NULL AND p.archived=0
+      AND json_type(p.settings_json,'$.obsidianEnabled')='true'
+    ORDER BY v.next_try LIMIT 16`;
+  for (const row of projects) {
+    const ok = yield* Effect.tryPromise(() =>
+      vaultDirectory(stateDir, row.profile_id, ["Projects", projectFolder(row)]),
+    ).pipe(Effect.isSuccess);
+    yield* sql`UPDATE vault_projects SET next_try=CASE WHEN ${ok ? 1 : 0} THEN -1 ELSE unixepoch()+60 END
+      WHERE profile_id=${row.profile_id} AND project_id=${row.project_id}`;
+  }
+  const notes = yield* sql<Project & { sequence: number; stamp: string; text: string }>`
+    SELECT v.*,n.sequence,q.stamp,json_extract(m.payload_json,'$.text') AS text
+    FROM vault_project_notes n JOIN vault_outbox q USING(sequence)
+    JOIN workspace_profile_threads w ON w.thread_id=q.thread_id AND w.profile_id=q.profile_id AND w.project_id=n.project_id
+    JOIN vault_projects v ON v.profile_id=q.profile_id AND v.project_id=n.project_id
+    JOIN workspace_profiles p ON p.id=v.profile_id
+    JOIN projection_projects j ON j.project_id=v.project_id
+    JOIN orchestration_v2_projection_messages m ON m.message_id=q.source_id AND m.thread_id=q.thread_id
+      AND m.role='assistant' AND m.streaming=0 AND m.updated_at=q.stamp
+    WHERE n.next_try BETWEEN 0 AND unixepoch() AND j.deleted_at IS NULL AND p.archived=0
+      AND json_type(p.settings_json,'$.obsidianEnabled')='true'
+    ORDER BY n.next_try,n.sequence LIMIT 16`;
+  for (const row of notes) {
+    const ok = yield* Effect.tryPromise(() => writeProjectNote(stateDir, row)).pipe(
+      Effect.isSuccess,
+    );
+    yield* sql`UPDATE vault_project_notes SET next_try=CASE WHEN ${ok ? 1 : 0} THEN -1 ELSE unixepoch()+60 END
+      WHERE sequence=${row.sequence}`;
+  }
+});
+
 // The first unfinished event per thread blocks later events, including after a crash
 // between syncing Markdown and acknowledging SQLite. A failed note cannot block other threads.
 export const flush = Effect.fn("VaultWriter.flush")(function* (stateDir: string) {
@@ -125,6 +224,7 @@ export const flush = Effect.fn("VaultWriter.flush")(function* (stateDir: string)
       yield* sql`UPDATE vault_outbox SET attempts=attempts+1,
       next_try=unixepoch()+min(3600,5*(1<<min(attempts,10))) WHERE sequence=${row.sequence}`;
   }
+  yield* flushProjects(stateDir);
 });
 
 export const layer = Layer.effectDiscard(

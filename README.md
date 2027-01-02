@@ -1,88 +1,69 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# OCEV
 
-<h1 align="center">T3 Code</h1>
+OCEV는 [T3 Code](https://github.com/pingdotgg/t3code)를 기반으로 한 비공식 포크입니다. Codex, Claude Code 등 여러 코딩 에이전트를 한곳에서 사용하면서 프로젝트별로 작업 지침과 메모리를 관리하고, 작업 결과를 Obsidian에 기록할 수 있습니다.
 
-<p align="center">The open-source control plane for coding agents.</p>
+**OCEV 기능을 사용하려면 아래 명령으로 이 저장소를 실행하세요.** [T3 Code 공식 다운로드](https://t3.codes/download)와 `npx t3@latest`는 원본을 설치합니다.
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/user/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+## 소스에서 실행하기
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+Git과 [Vite+](https://viteplus.dev/guide/)를 설치한 뒤 터미널에서 실행합니다. 이 저장소는 [package.json](./package.json)에 Node.js 26.15.1과 pnpm 12.26.0을 지정합니다.
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
-
-Use your existing agent subscription or API key. T3 Code is free and open source.
-
-## Install
-
-### Desktop app
-
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. See [package managers, WSL and AppImage](./docs/user/install.md#desktop-app).
-
-### Command line
-
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
+```sh
+git clone -c core.longpaths=true https://github.com/dev-free-as/t3code.git
+cd t3code
+vp i
+vp run dev --home-dir .t3/local-dev
 ```
 
-On Windows, in PowerShell:
+1. 터미널에 출력된 **페어링 URL**을 브라우저에서 엽니다. 새 브라우저에서는 주소와 포트만 입력하면 인증되지 않습니다. 페어링 URL은 다른 사람과 공유하지 마세요.
+2. **설정 → 제공자(Providers)**에서 사용할 에이전트에 로그인하거나 API 키를 설정합니다.
+3. 작업할 폴더를 프로젝트로 열고 새 대화를 시작합니다. 에이전트 사용료는 연결한 서비스의 요금제에 따라 달라집니다.
 
-```powershell
-irm https://t3.codes/install.ps1 | iex
+데스크톱 앱을 개발 모드로 실행하려면 웹 개발 서버를 종료한 뒤 저장소 루트에서 다음 명령을 사용하세요.
+
+```sh
+vp run dev:desktop --home-dir .t3/local-dev
 ```
 
-To try it once without an install, run `npx t3@latest`.
+두 명령은 같은 개발용 데이터 폴더를 사용합니다. 기존 서버를 운영 중이라면 개발용 경로와 운영 데이터 경로를 분리하세요. 포트 설정과 모바일 실행 방법은 [개발 환경 안내](./docs/operations/00_development.md)와 [모바일 개발 안내](./apps/mobile/README.md)를 참고하세요.
 
-### Phone
+## 프로필로 작업 나누기
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+웹이나 데스크톱의 **설정 → 프로필**에서 프로필을 만들고 프로젝트를 연결하세요. 예를 들어 회사 프로젝트와 개인 프로젝트에 서로 다른 작업 지침을 저장할 수 있습니다. 사이드바에서 프로필을 전환하면 해당 프로젝트만 표시됩니다.
 
-### Sign in to an agent
+| 기능               | 사용 방법                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| 대화와 에이전트    | 새 대화나 위임할 에이전트에 사용할 프로필을 선택합니다. 기존 대화는 생성 시 연결된 프로필을 유지합니다.                  |
+| 프로필 메모리      | 프로필에서 대화를 연 뒤 메모리를 추가·검색·수정·삭제합니다. 대화에 제공할 메모리의 토큰 한도도 설정할 수 있습니다.       |
+| MCP 서버           | 서버별로 사용할 수 있는 프로필을 지정합니다. 여러 프로필에서 함께 쓸 도구는 공통으로 설정할 수 있습니다.                 |
+| 자동 컨텍스트 압축 | Claude와 Codex에서 활성 토큰 수가 설정한 기준에 도달하면 압축을 요청합니다. 실제 요약과 보존 범위는 제공자가 결정합니다. |
+| Hermes 보관함      | 가져온 대화와 MCP 서버·스킬 이름을 읽기 전용으로 조회합니다. 이전 세션을 재개하거나 도구를 자동 설치하지 않습니다.       |
 
-On the machine with your code, choose **Set up** on the Welcome page or open [Settings → Providers](./docs/user/install.md#providers). Sign in to one agent, open a folder and start a [new thread](./docs/user/thread-sidebar.md).
+**프로필은 작업을 정리하는 기능입니다.** 프로필을 전환해도 서버 로그인 권한이나 터미널의 파일 접근 권한은 바뀌지 않습니다. 신뢰할 수 없는 사용자와 서버를 공유하는 용도로 쓰지 마세요. [권한과 보안 범위](./SECURITY.md#workspace-profiles-in-the-ocev-fork)
 
-## Documentation
+## Obsidian에 작업 기록하기
 
-[All user guides](./docs/user/README.md#documentation-index) · [Permissions](./docs/user/permission-modes.md) · [Source control](./docs/user/source-control.md) · [Outside agents](./docs/user/outside-agents.md) · [FAQ](./docs/user/faq.md) · [Contributor docs](./docs/README.md#working-on-t3-code)
+1. **설정 → 프로필**에서 사용할 프로필을 편집하고 서버의 Obsidian 보관함에 대화 노트를 쓰는 옵션을 켠 뒤 저장합니다.
+2. Obsidian에서 **폴더를 보관함으로 열기**를 선택하고 서버 상태 디렉터리의 `Vault` 폴더를 엽니다. 원격 서버에 연결했다면 파일도 원격 서버에 생성됩니다.
+3. 대화가 끝나면 프로젝트 폴더에서 작업 요약을 확인합니다. 에이전트가 최종 답변에 분류와 요약을 남긴 경우에만 별도 Markdown 노트가 생성됩니다.
 
-## Contributing
+작업 노트는 **수정·개발·설계·운영·조사·기타**로 분류됩니다. 기록을 꺼도 기존 파일은 남습니다. 보관함을 외부에 동기화하기 전에 개인정보와 민감한 내용이 있는지 확인하세요. [폴더 구조와 기록 예시](./docs/user/obsidian-project-memory.ko.md)
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
+## Ultracode로 구현과 검토 맡기기
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+**설정 → Labs**에서 Workflows를 켜고, 사용할 프로필의 **Ultracode**를 활성화한 뒤 저장합니다. 연결된 프로젝트 아래에 작업 목표를 입력하고 **Start Ultracode**를 선택합니다.
 
-## License
+구현 에이전트가 작업을 마치면 별도의 검토 에이전트가 결과를 확인합니다. 검토를 통과하지 못하면 설정한 횟수만큼 수정과 재검토를 진행합니다. 검토 모델, 별도 Git 워크트리 사용 여부, 토큰 한도와 예상 비용 한도를 설정할 수 있습니다. 한도는 각 턴이 끝난 뒤 확인하므로 한 번의 실행이 예산을 초과할 수 있습니다.
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
+## 문서와 기여
 
-## Trademarks and forks
+- [사용자 가이드](./docs/user/README.md) · [원격 연결](./docs/user/remote-access.md) · [권한 모드](./docs/user/permission-modes.md) · [소스 제어](./docs/user/source-control.md)
+- [개발 환경](./docs/operations/00_development.md) · [아키텍처](./docs/internals/01_architecture.md) · [저장소 작업 지침](./AGENTS.md)
 
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
+이 포크의 변경 사항은 `dev-free-as/t3code`의 `main` 브랜치를 대상으로 제출하세요. 원본 저장소는 업데이트를 가져오는 용도로 사용합니다.
 
-If you fork, redistribute, or build on T3 Code's source code:
+## 라이선스와 상표
 
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
+소스 코드에는 [MIT 라이선스](./LICENSE)가 적용됩니다. T3 Code 이름, 로고, 앱 아이콘 및 기타 브랜드 자산은 MIT 라이선스에 포함되지 않습니다. 재배포할 때는 자체 브랜드를 사용하고 [상표 정책](./TRADEMARK.md)을 확인하세요.
 
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+OCEV는 T3 Tools, Inc.와 제휴 관계가 없으며 공식 제품이나 승인된 배포판이 아닙니다.

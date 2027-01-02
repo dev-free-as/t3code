@@ -104,12 +104,8 @@ const makeHandler = Effect.gen(function* () {
   const stillAllowed = Effect.fn("McpGatewayHttp.stillAllowed")(
     function* (threadId: ThreadId, upstream: Parameters<typeof gatewayStillAllows>[2]) {
       const current = yield* settings.getSettings;
-      return gatewayStillAllows(
-        current,
-        yield* projections.getThreadShell(threadId),
-        upstream,
-        yield* profileFor(current, threadId),
-      );
+      const thread = yield* projections.findThread(threadId);
+      return gatewayStillAllows(current, thread?.deletedAt === null ? thread : null, upstream, yield* profileFor(current, threadId));
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => false)),
   );

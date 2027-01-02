@@ -93,6 +93,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverProfileMemory]: "server",
   [WS_METHODS.serverReadProfileArchive]: "server",
   [WS_METHODS.threadHandoffOptions]: "threadHandoff",
+  [WS_METHODS.captainsMoveLinkedThread]: "captains",
   [WS_METHODS.threadHandoffStart]: "threadHandoff",
   [WS_METHODS.threadHandoffCancel]: "threadHandoff",
   [WS_METHODS.threadHandoffAdopt]: "threadHandoff",
